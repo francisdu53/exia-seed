@@ -9,16 +9,17 @@ JSON à relire — rien ne change dans la mémoire. `--ecrire` pose les fiches a
     --toutes : réécrire aussi les pages qui ont déjà une fiche à jour
 """
 import argparse
+import fcntl
 import json
 import subprocess
 import sys
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 sys.path.insert(0, "/opt/hermes")
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))          # …/plugins
 
-from exia_seed import config as _config, fiches as _fiches, pages as _pages   # noqa: E402
+from exia_seed import chaine as _chaine, config as _config, fiches as _fiches, pages as _pages   # noqa: E402
 from exia_seed.consolidation import appel_llm_hermes                    # noqa: E402
 
 
@@ -33,8 +34,14 @@ def main() -> int:
     pages = _pages.lister(racine / "pages")
     cibles = [p for p in pages if any(p.sections.values())] if a.toutes else _fiches.a_rafraichir(pages)
     reg = _config.charger()
-    r = _fiches.rediger(cibles, appel_llm_hermes(reg["consolidation_effort"]), date.today().isoformat(), ecrire=a.ecrire,
-                        connus=(reg.get("nom_utilisateur") or "", reg.get("nom_agent") or ""))
+    # 0.10.4 : l'écriture se fait sous le verrou de la consolidation (un seul écrivain) et s'inscrit dans la chaîne
+    with open(racine / ".verrou-consolidation", "a+") as verrou:
+        if a.ecrire:
+            fcntl.flock(verrou, fcntl.LOCK_EX)             # attend une consolidation en cours
+        r = _fiches.rediger(cibles, appel_llm_hermes(reg["consolidation_effort"]), date.today().isoformat(), ecrire=a.ecrire,
+                            connus=(reg.get("nom_utilisateur") or "", reg.get("nom_agent") or ""))
+        if a.ecrire and r["ecrites"]:
+            _chaine.chainer(racine / "pages", "fiches", datetime.now().astimezone())
     r["pages"] = len(pages)
     if a.sortie:
         Path(a.sortie).write_text(json.dumps(r, ensure_ascii=False, indent=1), encoding="utf-8")

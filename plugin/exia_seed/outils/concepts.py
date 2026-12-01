@@ -18,6 +18,7 @@ import json
 import re
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, "/opt/hermes")
@@ -25,6 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))          # …/plug
 from exia_seed import config as _config                                # noqa: E402
 from exia_seed import graphe as G                                      # noqa: E402
 from exia_seed import pages as P                                       # noqa: E402
+from exia_seed import chaine as _chaine                                # noqa: E402
 
 _RE_FAIT = re.compile(r"^(- (.*?) <!-- )(.*?)( -->)\s*$")
 PAQUET = 50
@@ -99,6 +101,9 @@ def main() -> int:
         fusion = {**{c: v for c, v in th["concepts"].items()}, **actuel}          # l'existant prime
         G.enregistrer_thesaurus(racine, {"concepts": {c: v for c, v in fusion.items() if c in utilises}, "faits": {}})
         print(f"{ecrits} faits rattachés · {len(utilises & set(th['concepts']))} concepts au thésaurus")
+        if ecrits:
+            # 0.10.4 : ces pages changent hors consolidation : l'outil inscrit ses changements dans la chaîne
+            _chaine.chainer(racine / "pages", "concepts", datetime.now().astimezone())
         if (racine / ".git").exists():
             subprocess.run(["git", "-C", str(racine), "add", "-A"], capture_output=True)
             r = subprocess.run(["git", "-C", str(racine), "-c", "user.name=EXIA SEED", "-c", "user.email=exia-seed@localhost",

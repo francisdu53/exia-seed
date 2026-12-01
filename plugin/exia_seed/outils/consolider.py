@@ -78,7 +78,9 @@ def main() -> int:
                       consigne=reg.get("consolidation_consigne") or "production",
                       observateur_k=int(reg.get("catalogue_observateur_k") or 0),
                       par_echange=bool(reg.get("consolidation_par_echange")),
-                      retrait_retroactif=bool(reg.get("retrait_retroactif")), annuaire=annuaire)
+                      retrait_retroactif=bool(reg.get("retrait_retroactif")), annuaire=annuaire,
+                      paroles_agent=reg.get("paroles_agent") or "refuser",
+                      garde_disque=float(reg.get("garde_disque") or 90))
     # docs/20 §10 : des passages de 10 000 tokens au plus — on enchaîne jusqu'à épuisement des lots, sans boucler
     # sur un lot qui échoue (garde-fou : PASSAGES_MAX)
     r, faits, passages = {"statut": "rien"}, 0, 0

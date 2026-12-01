@@ -141,6 +141,8 @@ SCHEMA: Dict[str, Tuple[str, Callable[[Any], bool]]] = {
     # réglages ajoutés après 122e8eb (0.9.5, 0.9.6 — intégration chez Nexa, 15/11/2026)
     "consolidation_par_echange": (CONSOLIDATION, _booleen),
     "retrait_retroactif": (CONSOLIDATION, _booleen),
+    "paroles_agent": (CONSOLIDATION, _parmi("refuser", "signer")),          # 0.10.2
+    "garde_disque": (CONSOLIDATION, _nombre(50, 100)),                       # 0.10.4
     "phase": (LECTURE, _parmi(1, 2)),
     "rappel_a_blanc": (LECTURE, _booleen),
     "souvenirs_seuil": (LECTURE, _nombre(0)),

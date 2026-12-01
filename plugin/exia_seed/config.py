@@ -45,6 +45,10 @@ DEFAUTS: Dict[str, Any] = {
     # 14/11/2026 : « oublie ce que je viens de dire » retire aussi les faits DÉJÀ consolidés de ces lignes (registre oublis/,
     # restaurables). Éteint par défaut (15/11) : Francis tranche d'abord la définition de l'oubli (fiches, journaux, git).
     "retrait_retroactif": False,
+    # 0.10.2 (24/11/2026) : un fait qui ne repose que sur des paroles de l'agent — « refuser » (défaut, comme avant) ou
+    # « signer » : gardé, signé « Selon <agent> : », après le même contrôle de citation que les autres.
+    "paroles_agent": "refuser",
+    "garde_disque": 90,              # 0.10.4 : % du disque au-delà duquel la consolidation se met en pause
     # 15/11/2026 : un canal d'échange par fichiers avec un autre interlocuteur (outils/canal.py) ; {} = éteint. Clés :
     # dossier (relatif à HERMES_HOME), correspondant (son nom dans le brut), description (pour la consolidation),
     # uid_correspondant (propriétaire de SES fichiers, 0 par défaut), echanges_max (échanges gardés, 14 par défaut).

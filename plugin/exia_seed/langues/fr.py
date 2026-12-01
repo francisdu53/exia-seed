@@ -96,6 +96,11 @@ the a an of to in on at for and or is are was be it this that with by from as"""
         "git_retrait": "retrait {date} — {faits} faits retirés à la demande de l'utilisateur",
         # canal d'échange par fichiers (outils/canal.py, 15/11/2026)
         "selon": "Selon {qui} : ",
+        # 0.10.6 : outils/reclasser.py — ranger les faits d'une page fourre-tout
+        "reclasser_consigne": 'Tu ranges des faits DÉJÀ VÉRIFIÉS d\'une mémoire dans le bon sujet. Pour chaque fait, choisis le sujet existant qui convient (le même sujet ; compare aussi les alias). Sinon, crée un sujet nouveau : un nom en minuscules_avec_tirets_bas qui nomme le sujet lui-même — jamais un mot générique (nouveau, sujet, divers, autre, general) —, un type (entite, concept, evenement ou etat_agent) et 1 à 3 alias en français et en anglais. Plusieurs faits sur le même nouveau sujet reçoivent EXACTEMENT le même nom. Ne réécris jamais un fait. Réponds par du JSON seul :\n{"affectations": [{"i": 0, "noeud": "autoplus_rocheval", "nouveau": false}, {"i": 1, "noeud": "cle_usb", "nouveau": true, "type_noeud": "entite", "alias": {"fr": ["clé USB"], "en": ["USB stick"]}}]}',
+        "reclasser_sujets": 'SUJETS EXISTANTS',
+        "reclasser_faits": 'FAITS À RANGER',
+        "reclasser_source": 'source',
         "canal_entete": "(canal · objet : {sujet})",
         "canal_entete_reponse": "(canal · objet : {sujet} · en réponse au message de {qui} du {quand})",
         "canal_reveil": "── Message de {de} pour {a} · {quand} · objet : {sujet} · fichier : {fichier}",
@@ -283,7 +288,7 @@ FIDÉLITÉ AUX SOURCES
 LES CHAMPS
 - "fait" : un seul fait, autonome, compréhensible sans la conversation, en français, sans formule de politesse.
 - "section" : "semantic" (fait durable), "episodic" (ce qui s'est passé, daté), "procedural" (règle de conduite, façon de faire), "prospective" (intention, échéance à venir).
-- "noeud" : le sujet principal, en minuscules_avec_tirets_bas. Réutilise un nœud existant quand c'est le même sujet (compare aussi les alias) ; sinon "nouveau": true, avec "type_noeud" (entite, concept, evenement ou etat_agent) et des "alias" en français et en anglais. Un événement ordinaire ne crée pas de nœud "evenement" : rattache-le à l'entité concernée, section "episodic". "etat_agent" désigne une correction durable du comportement de l'assistant par l'utilisateur.
+- "noeud" : le sujet principal, en minuscules_avec_tirets_bas. Réutilise un nœud existant quand c'est le même sujet (compare aussi les alias) ; sinon "nouveau": true (le nom du nœud reste le sujet lui-même, jamais le mot « nouveau »), avec "type_noeud" (entite, concept, evenement ou etat_agent) et des "alias" en français et en anglais. Un événement ordinaire ne crée pas de nœud "evenement" : rattache-le à l'entité concernée, section "episodic". "etat_agent" désigne une correction durable du comportement de l'assistant par l'utilisateur.
 - "privacy" : "personnel" (santé, famille, argent personnel), "confidentiel" si l'utilisateur l'a demandé, sinon "normal". Une note du registre garde sa confidentialité.
 - "protected" : true seulement pour un événement de vie (naissance, décès, mariage, diplôme, accident grave).
 - "conf" : 1.0 si l'utilisateur l'affirme, 0.7 s'il le suppose, 0.5 si c'est déduit.
@@ -302,7 +307,7 @@ RÈGLES
 3. Garde TOUT fait que l'utilisateur dit de lui et de son monde — personnes, entreprises, lieux, biens, achats, tarifs, règles de travail, préférences, décisions et leur raison, événements, échéances, intentions, activités, projets, expériences, santé — AVEC ses détails concrets (noms, marques, modèles, nombres, prix, quantités, couleurs, dates, durées). Un petit détail mérite d'être gardé : l'utilisateur peut le demander plus tard. Ce qui est dit EN PASSANT compte autant que la demande elle-même (« au fait, j'ai… », « je viens de… aujourd'hui ») : ce que l'utilisateur a fait, commencé, fini, acheté, réparé, reçu ou ce à quoi il a assisté — chacun en fragment, avec QUAND c'est arrivé. Ignore seulement salutations, bavardage, questions sans réponse.
 {REGLE_4}
 5. "section" : "semantic" (fait durable) · "episodic" (ce qui s'est passé, daté) · "procedural" (règle de conduite, façon de faire) · "prospective" (intention, échéance à venir).
-6. "noeud" : le sujet principal, en minuscules_avec_tirets_bas. RÉUTILISE un nœud existant quand c'est le même sujet (compare aussi les alias). Sinon "nouveau": true, avec "type_noeud" (entite | concept | evenement | etat_agent) et des "alias" en français ET en anglais.
+6. "noeud" : le sujet principal, en minuscules_avec_tirets_bas. RÉUTILISE un nœud existant quand c'est le même sujet (compare aussi les alias). Sinon "nouveau": true (le nom du nœud reste le sujet lui-même, jamais le mot « nouveau »), avec "type_noeud" (entite | concept | evenement | etat_agent) et des "alias" en français ET en anglais.
 7. Un événement ordinaire ne crée PAS de nœud "evenement" : rattache-le à l'entité concernée, section "episodic". "etat_agent" = une correction durable du comportement de l'assistant par l'utilisateur.
 8. "privacy" : "personnel" (santé, famille, argent personnel), "confidentiel" si l'utilisateur l'a demandé, sinon "normal". Une note du registre garde sa confidentialité.
 9. "protected": true seulement pour un événement de vie (naissance, décès, mariage, diplôme, accident grave).

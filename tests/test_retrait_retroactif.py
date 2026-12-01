@@ -18,6 +18,7 @@ p = load_memory_provider("exia_seed")
 base = type(p).__module__
 C = importlib.import_module(base + ".consolidation").Consolidateur
 oubli = importlib.import_module(base + ".oubli")
+CH = importlib.import_module(base + ".chaine")
 TZ = ZoneInfo("Europe/Paris")
 LOT = "2026-11-10_01.md"
 LIGNES = ["---", "type: raw", "date: 2026-11-10", "lang: fr", "ouvert_le: 2026-11-10T09:00:00+01:00", "---", "", "## Échanges", "",
@@ -73,11 +74,16 @@ journal = list((r / "oublis").glob("*.jsonl"))
 lignes = [json.loads(l) for f in journal for l in f.read_text(encoding="utf-8").splitlines()]
 verif("inscrit au registre oublis/ avec la raison « retrait »", any(x.get("raison") == "retrait" and "Polo" in x.get("ligne", "") for x in lignes), str(lignes)[:160])
 verif("tracé dans le journal de la mémoire", "retrait |" in (r / "log.md").read_text(encoding="utf-8"))
+v = CH.verifier(r)
+verif("0.10.4 : le retrait s'inscrit dans la chaîne des pages (aucun écart)", v["statut"] == "intacte", str(v))
 verif("le brut reste intact (chaîne d'intégrité)", (r / "raw" / LOT).read_text(encoding="utf-8") == "\n".join(LIGNES) + "\n")
 res2 = c.consolider()
 verif("un retrait n'est appliqué qu'une fois", res2.get("statut") == "rien", str(res2))
 page = next(x.get("page") for x in lignes if x.get("raison") == "retrait")
 verif("restaurable (oubli.restaurer)", oubli.restaurer(r, page, "Ma voiture") == 1 and "Polo" in texte())
+v = CH.verifier(r)
+verif("0.10.4 : une restauration à la main (hors consolidation) se voit à la vérification", v["statut"] == "ecarts"
+      and v["ecarts"] == [page], str(v))
 
 print("── un retrait sur des lignes jamais consolidées : rien à retirer, rien de cassé ──")
 with open(r / "raw" / ".retraits.jsonl", "a", encoding="utf-8") as f:

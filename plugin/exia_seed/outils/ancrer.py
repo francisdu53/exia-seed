@@ -16,12 +16,13 @@ import fcntl
 import re
 import subprocess
 import sys
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))          # …/plugins
 from exia_seed import config as _config                                # noqa: E402
 from exia_seed import temps as _temps                                  # noqa: E402
+from exia_seed import chaine as _chaine                                # noqa: E402
 
 _RE_FAIT = re.compile(r"^(- .*?<!-- )(.*?)( -->)\s*$")
 
@@ -89,6 +90,9 @@ def main() -> int:
         print(f"{total} faits · {ajoutes} ancrés{'' if a.ecrire else ' (simulation)'} · {len(sans)} sans source datable")
         for s in sans:
             print("  ⚠", s)
+        if a.ecrire and ajoutes:
+            # 0.10.4 : ces pages changent hors consolidation : l'outil inscrit ses changements dans la chaîne
+            _chaine.chainer(racine / "pages", f"ancrer_{date.today().isoformat()}", datetime.now().astimezone())
         if a.ecrire and ajoutes and (racine / ".git").exists():
             subprocess.run(["git", "-C", str(racine), "add", "-A"], capture_output=True)
             r = subprocess.run(["git", "-C", str(racine), "-c", "user.name=EXIA SEED", "-c", "user.email=exia-seed@localhost", "commit", "-q", "-m",

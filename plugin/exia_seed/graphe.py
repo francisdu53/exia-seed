@@ -99,11 +99,11 @@ def enregistrer_thesaurus(racine: Path, thesaurus: Dict) -> None:
                                                    "faits": thesaurus.get("faits") or {}})
 
 
-def _lire(racine: Path):
+def _lire(racine: Path, pages=None):
     """(nœuds dans un ordre stable, faits) depuis les pages — et les concepts du thésaurus (B+)."""
     from . import langues
     masque = langues.de_la_memoire(racine)
-    pages = [p for p in _pages.lister(racine / "pages") if p.entete.get("node")]
+    pages = [p for p in (pages if pages is not None else _pages.lister(racine / "pages")) if p.entete.get("node")]
     pages.sort(key=lambda p: (str(p.entete.get("created") or ""), str(p.entete["node"])))
     retraits = _retraits(racine)
     noeuds, faits = [], []
@@ -199,7 +199,7 @@ def _preuve(type_: str, force: float, f: Dict, autre: Optional[Dict] = None, dis
     return p
 
 
-def calculer(racine: Path, ecrire: bool = True, implicites=()) -> Dict:
+def calculer(racine: Path, ecrire: bool = True, implicites=(), pages=None) -> Dict:
     """Calcule le graphe depuis les pages ; écrit `graphe/` si `ecrire`. Rend le rapport.
 
     `implicites` : nœuds de l'utilisateur et de l'agent. Leur nom écrit dans un fait n'est PAS une
@@ -210,7 +210,7 @@ def calculer(racine: Path, ecrire: bool = True, implicites=()) -> Dict:
     implicites = {_pages.slug(x) for x in implicites if x}
     t0 = time.perf_counter()
     racine = Path(racine)
-    noeuds, faits = _lire(racine)
+    noeuds, faits = _lire(racine, pages)
     if len(noeuds) > PLAFOND_NOEUDS:
         rapport = {"statut": "plafond_depasse", "noeuds": len(noeuds), "plafond": PLAFOND_NOEUDS,
                    "alerte": f"{len(noeuds)} nœuds > plafond {PLAFOND_NOEUDS} : graphe NON recalculé, "

@@ -102,6 +102,11 @@ won wouldn""".split())
         "git_retrait": "retraction {date} — {faits} facts removed at the user's request",
         # file-based exchange channel (outils/canal.py, 15/11/2026)
         "selon": "According to {qui}: ",
+        # 0.10.6 : outils/reclasser.py — ranger les faits d'une page fourre-tout
+        "reclasser_consigne": 'You file ALREADY VERIFIED facts of a memory under the right subject. For each fact, choose the existing subject that fits (the same subject; also compare the aliases). Otherwise create a new subject: a name in lowercase_with_underscores that names the subject itself — never a generic word (new, subject, misc, other, general) —, a type (entite, concept, evenement or etat_agent) and 1 to 3 aliases in English and French. Several facts about the same new subject get EXACTLY the same name. Never rewrite a fact. Answer with JSON only:\n{"affectations": [{"i": 0, "noeud": "autoplus_rocheval", "nouveau": false}, {"i": 1, "noeud": "usb_stick", "nouveau": true, "type_noeud": "entite", "alias": {"en": ["USB stick"], "fr": ["clé USB"]}}]}',
+        "reclasser_sujets": 'EXISTING SUBJECTS',
+        "reclasser_faits": 'FACTS TO FILE',
+        "reclasser_source": 'source',
         "canal_entete": "(channel · subject: {sujet})",
         "canal_entete_reponse": "(channel · subject: {sujet} · replying to {qui}'s message of {quand})",
         "canal_reveil": "── Message from {de} to {a} · {quand} · subject: {sujet} · file: {fichier}",
@@ -259,7 +264,7 @@ RULES
 3. Keep EVERY fact the user states about themselves and their world — people, companies, places, possessions, purchases, prices, work rules, preferences, decisions and their reason, events, deadlines, intentions, activities, plans, experiences, health — WITH its concrete details (names, brands, models, numbers, prices, quantities, colors, dates, durations). A small detail is worth keeping: the user may ask about it later. Facts mentioned IN PASSING count as much as the request itself ("by the way, I…", "I just… today"): what the user did, started, finished, bought, fixed, attended or received — each as its own fragment, with WHEN it happened. Ignore only greetings, small talk, unanswered questions.
 {REGLE_4}
 5. "section": "semantic" (lasting fact) · "episodic" (what happened, dated) · "procedural" (rule of conduct, way of doing) · "prospective" (intention, upcoming deadline).
-6. "noeud": the main subject, in lowercase_with_underscores. REUSE an existing node when it is the same subject (also compare the aliases). Otherwise "nouveau": true, with "type_noeud" (entite | concept | evenement | etat_agent) and "alias" in English AND in French.
+6. "noeud": the main subject, in lowercase_with_underscores. REUSE an existing node when it is the same subject (also compare the aliases). Otherwise "nouveau": true (the node name stays the subject itself, never the word "nouveau"), with "type_noeud" (entite | concept | evenement | etat_agent) and "alias" in English AND in French.
 7. An ordinary event does NOT create an "evenement" node: attach it to the entity concerned, section "episodic". "etat_agent" = a lasting correction of the assistant's behaviour by the user.
 8. "privacy": "personnel" (health, family, personal money), "confidentiel" if the person asked for it, otherwise "normal". A register note keeps its confidentiality.
 9. "protected": true only for a life event (birth, death, marriage, degree, serious accident).
@@ -333,7 +338,7 @@ FIDELITY TO THE SOURCES
 THE FIELDS
 - "fait": a single, self-contained fact, understandable without the conversation, in English, with no polite formula.
 - "section": "semantic" (lasting fact), "episodic" (what happened, dated), "procedural" (rule of conduct, way of doing things), "prospective" (intention, upcoming deadline).
-- "noeud": the main subject, in lowercase_with_underscores. Reuse an existing node when it is the same subject (also compare the aliases); otherwise "nouveau": true, with "type_noeud" (entite, concept, evenement or etat_agent) and "alias" in English and in French. An ordinary event does not create an "evenement" node: attach it to the entity concerned, section "episodic". "etat_agent" means a lasting correction of the assistant's behaviour by the user.
+- "noeud": the main subject, in lowercase_with_underscores. Reuse an existing node when it is the same subject (also compare the aliases); otherwise "nouveau": true (the node name stays the subject itself, never the word "nouveau"), with "type_noeud" (entite, concept, evenement or etat_agent) and "alias" in English and in French. An ordinary event does not create an "evenement" node: attach it to the entity concerned, section "episodic". "etat_agent" means a lasting correction of the assistant's behaviour by the user.
 - "privacy": "personnel" (health, family, personal money), "confidentiel" if the user asked for it, otherwise "normal". A register note keeps its confidentiality.
 - "protected": true only for a life event (birth, death, marriage, graduation, serious accident).
 - "conf": 1.0 if the user states it, 0.7 if they suppose it, 0.5 if it is inferred.
