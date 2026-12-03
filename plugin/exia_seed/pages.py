@@ -70,6 +70,7 @@ class Page:
         self.chemin = chemin
         self.entete = entete
         self.sections = sections
+        self.abimee = False                              # 0.10.8 : lue en mode dégradé (en-tête illisible)
 
     # ── lecture ────────────────────────────────────────────────────────────
     @classmethod
@@ -149,15 +150,57 @@ class Page:
         return {cle: len(self.sections.get(cle, [])) for cle in CLES}
 
 
+DOSSIER_ABIMEES = ".abimees"
+
+
+def _charger_abimee(f: Path) -> Optional[Page]:
+    """0.10.8 (audit du 02/12) : une page à l'en-tête illisible (ou sans « node ») était IGNORÉE, puis le fait suivant sur
+    ce sujet créait une page neuve au même chemin — 5 faits → 1. Désormais : une copie exacte est mise de côté dans
+    pages/.abimees/ (pour la réparer à la main, rien n'est perdu), et la page est lue en mode dégradé — son nœud vient du
+    nom du fichier, ses faits sont gardés ; seuls ses alias et sa fiche manquent jusqu'à la réparation."""
+    import hashlib
+    try:
+        brut = f.read_bytes()
+        texte = brut.decode("utf-8", errors="replace")
+    except OSError:
+        return None
+    try:
+        cote = f.parent / DOSSIER_ABIMEES
+        cote.mkdir(exist_ok=True)
+        copie = cote / f"{f.stem}-{hashlib.sha256(brut).hexdigest()[:8]}.md"
+        if not copie.exists():
+            copie.write_bytes(brut)
+    except OSError:
+        pass                                           # mémoire en lecture seule : la lecture dégradée suffit
+    corps = texte
+    if texte.startswith("---\n") and texte.find("\n---\n", 4) > 0:
+        corps = texte[texte.find("\n---\n", 4) + 5:]
+    sections: Dict[str, List[str]] = {cle: [] for cle in CLES}
+    courante, titres = None, _titre_vers_cle()
+    for ligne in corps.splitlines():
+        if ligne.startswith("## "):
+            courante = titres.get(ligne[3:].strip())
+        elif courante and ligne.startswith("- "):
+            sections[courante].append(ligne)
+    p = Page(f, {"node": f.stem.replace("-", "_"), "node_type": "concept", "aliases": {}}, sections)
+    p.abimee = True
+    return p
+
+
 def lister(dossier: Path) -> List[Page]:
     if not dossier.exists():
         return []
     pages = []
     for f in sorted(dossier.glob("*.md")):
         try:
-            pages.append(Page.charger(f))
+            p = Page.charger(f)
+            if not p.entete.get("node"):
+                raise ValueError("en-tête sans nœud")
         except Exception:
-            continue
+            p = _charger_abimee(f)
+            if p is None:
+                continue
+        pages.append(p)
     return pages
 
 

@@ -76,11 +76,15 @@ won wouldn""".split())
         r"\b(?:what i (?:just )?(?:said|told you)|my last message|my last sentence)\b"
         r"|\b(?:don'?t|do not) (?:note|remember|keep|save|record) what i just said\b",
         re.I)
+    # 0.10.8: the phrase must AIM at the message (« don't save that », « don't note: … »), with no subject — « I don't
+    # keep the car » or « I don't remember that day » are statements, not instructions.
     re_hors_brut = re.compile(
-        r"\b(?:don'?t|do not) (?:note|write|save|record|remember|keep|store)\b"
+        r"(?<!\bi )(?<!\bwe )(?<!\bthey )(?<!\bhe )(?<!\bshe )(?<!\byou )"
+        r"\b(?:don'?t|do not) (?:note|write|save|record|store)(?: (?:this|that|it))?(?: down)?\b"
+        r"(?=\s*(?:[,.;:!?—–]|$|(?:this|that|it|down|what follows)\b))"
         r"|\boff the record\b"
         r"|\bnot for (?:the )?memory\b",
-        re.I)
+        re.I | re.M)
     re_annonce = re.compile(r"^\s*(?:this|that|it|down)?\s*[:—–]")
 
     sections_page = [("semantic", "Semantic"), ("episodic", "Episodic"),
@@ -97,6 +101,7 @@ won wouldn""".split())
         "log_passage": "\n## [{date}] consolidation | {lot}",
         "log_sources": "- sources: {lots} raw batch(es), {notes} register note(s)",
         "log_faits": "- {faits} fact(s) kept, {noeuds} node(s) created",
+        "note_ignoree": "the model drew no fact from it", "note_refusee": "fact refused at the check: {raison}",
         "log_rejets": "- {rejets} fragment(s) rejected by the citation check",
         "log_retrait": "\n## [{date}] retraction | {heure}\n- {faits} fact(s) removed at the user's request (oublis/ register, reason \"retrait\")\n",
         "git_retrait": "retraction {date} — {faits} facts removed at the user's request",
@@ -171,10 +176,13 @@ won wouldn""".split())
         return _CONSIGNE_PETIT_MODELE.replace("{LOCUTEUR}", exemple_locuteur or "mary")
 
     def consigne_personnes(self, utilisateur: str, slug: str) -> str:
-        return (f"\n\nThe USER is called “{utilisateur}”. Their HEALTH, FAMILY, personal CONSTRAINTS and HABITS "
-                f"attach to their node “{slug}” (type entite). Their prices, clients, projects and activities, "
-                f"however, have THEIR OWN nodes, and an instruction about how the assistant should behave is a "
-                f"node of type etat_agent.")
+        return (f"\n\nThe USER is called “{utilisateur}”. Their node “{slug}” (type entite) is their PROFILE and nothing "
+                f"else: identity, family and close ones, home, character, values, lasting tastes and habits. A personal fact "
+                f"whose THEME already has a topic in the list (their health and medical appointments, their money and "
+                f"investments, their job, a formal procedure, their work on themselves, their daily life and reminders…) goes "
+                f"to THAT topic, not to their profile. When no topic covers the theme, the profile is fine. Their prices, "
+                f"clients, projects and activities have THEIR OWN nodes, and an instruction about how the assistant should "
+                f"behave is a node of type etat_agent.")
 
     def consigne_fiches(self) -> str:
         return _CONSIGNE_FICHES

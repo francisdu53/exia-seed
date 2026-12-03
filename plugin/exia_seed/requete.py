@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 from .moteur.score_utils import cab_pull
-from .rappel import POIDS_CHAMP_BM25, Rappeleur, _rac
+from .rappel import POIDS_CHAMP_BM25, Rappeleur, pour_journal, _rac
 from .util import ajouter_ligne_jsonl, estimer_tokens
 
 BUDGET_LIRE = 1200              # memoire_lire : page + pistes, en tokens
@@ -82,7 +82,7 @@ class Lecteur:
             dossier = self.racine / "requetes"
             dossier.mkdir(parents=True, exist_ok=True)
             ajouter_ligne_jsonl(dossier / f"{maintenant.date().isoformat()}.jsonl", {
-                "ts": maintenant.isoformat(timespec="seconds"), "outil": outil, "entree": entree[:200],
+                "ts": maintenant.isoformat(timespec="seconds"), "outil": outil, "entree": pour_journal(self.racine, entree, 200),
                 "sujets": [x.get("sujet") for x in sortie.get("resultats", [])] or ([sortie["sujet"]] if sortie.get("sujet") else []),
                 "tokens": sortie.get("tokens"), "latence_ms": round((time.perf_counter() - t0) * 1000, 2)})
         except Exception:

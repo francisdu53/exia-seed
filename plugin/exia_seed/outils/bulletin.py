@@ -105,6 +105,12 @@ def chaine(raw: Path):
         elif "sha256:" + hashlib.sha256(f.read_bytes()).hexdigest() != x.get("sha256"):
             defauts.append(f"{x.get('fichier')} : contenu modifié après fermeture")
         precedent = x.get("sha256")
+    # 0.10.8 (audit du 02/12) : une chaîne vidée ou tronquée en fin restait « intacte » — on compare aussi au DOSSIER :
+    # tout lot fermé sur le disque doit y avoir son maillon.
+    inscrits = {x.get("fichier") for x in jsonl(raw / ".chaine.jsonl")}
+    hors = sorted(f.name for f in raw.glob("20*.md") if not f.name.endswith("_open.md") and f.name not in inscrits)
+    if hors:
+        defauts.append(f"{len(hors)} lot(s) fermé(s) hors de la chaîne : {', '.join(hors[:3])}")
     return defauts
 
 
@@ -196,6 +202,25 @@ def bulletin(mem: Path, jour: date, utilisateur: str, seuils: dict, version: str
             vieux.append(x.get("fichier"))
     out.append(("rouge", "consolidation", f"{len(vieux)} lot(s) fermé(s) jamais consolidé(s) : {', '.join(vieux[:3])}")
                if vieux else ("vert", "consolidation", f"aucun lot en retard ({len(attente)} en cours)"))
+    # 2 bis. notes du registre (0.10.8) : en attente, non retenues après 3 passages, ou perdues avant la 0.10.8
+    etats = {}
+    for x in jsonl(mem / "registre.integre.jsonl"):
+        if isinstance(x, dict) and x.get("id"):
+            etats[x["id"]] = x
+    ids = re.findall(r"^## \S+ \S+ — (\S+) · ", (mem / "registre.md").read_text(encoding="utf-8"), re.M) if (mem / "registre.md").exists() else []
+    en_att = [i for i in ids if i not in etats or etats[i].get("etat") == "a_reprendre"]
+    non_ret = [x for x in etats.values() if x.get("etat") == "non_retenue"]
+    sans_page = [x for x in etats.values() if x.get("etat", "integre") == "integre" and not x.get("page")]
+    if non_ret or sans_page:
+        out.append(("orange", "notes", f"{len(non_ret)} note(s) non retenue(s) après 3 passages, {len(sans_page)} marquée(s) "
+                                       f"intégrée(s) sans aucun fait (avant 0.10.8) ; {len(en_att)} en attente — voir outils/reprendre_notes.py"))
+    else:
+        out.append(("vert", "notes", f"{len(ids) - len(en_att)} note(s) rangée(s), {len(en_att)} en attente"))
+    # 2 ter. pages abîmées mises de côté (0.10.8) : lues en mode dégradé, à réparer à la main
+    abimees = sorted(f.name for f in (mem / "pages" / ".abimees").glob("*.md")) if (mem / "pages" / ".abimees").exists() else []
+    if abimees:
+        out.append(("rouge", "pages abîmées", f"{len(abimees)} copie(s) dans pages/.abimees (en-tête illisible, alias et fiche à "
+                                              f"réparer) : {', '.join(abimees[:3])}"))
     # 3. dernière consolidation, rejets sur 7 jours
     passages = [x for x in jsonl(mem / "telemetrie" / "consolidations.jsonl") if str(x.get("ts", ""))[:10] in fenetre]
     if passages and passages[-1].get("statut") not in ("ok", "vide", "rien"):

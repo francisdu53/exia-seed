@@ -38,7 +38,9 @@ def detecter(texte: str, m=None) -> str:
     if m is None:
         from . import langues
         m = langues.masque(langues.DEFAUT)
-    t = texte or ""
+    # 0.10.8 (audit du 02/12) : l'apostrophe typographique « ’ » du téléphone désactivait « efface ce que j’ai dit »
+    # et « n’écris pas ça » ; les formules n'en connaissent qu'une, on ramène les autres à elle.
+    t = (texte or "").replace("\u2019", "'").replace("\u02bc", "'").replace("\u2018", "'")
     if m.re_retrait_precedent.search(t):
         return RETRAIT_PRECEDENT
     trouve = m.re_hors_brut.search(t)

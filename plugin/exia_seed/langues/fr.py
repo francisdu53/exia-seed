@@ -68,12 +68,20 @@ the a an of to in on at for and or is are was be it this that with by from as"""
         r"\b(?:ce que (?:je viens de dire|j'ai dit|je t'ai dit)|mon dernier message|ma derni[èe]re phrase)\b"
         r"|\bne (?:note|m[ée]morise|garde|retiens) pas\b.{0,40}?\bce que je viens de dire\b",
         re.I)
+    # 0.10.8 (audit du 02/12) : la formule était cherchée n'importe où ; « je ne garde pas la vieille voiture », « l'appli
+    # n'enregistre pas les devis » ou « je ne note pas de différence » faisaient perdre le message ET le précédent.
+    # Elle doit maintenant VISER le message : suivie de « ça / cela / ceci / ce message… », d'une ponctuation ou de
+    # la fin, et sans sujet (« je ne garde pas ça » est un constat, pas une consigne).
     re_hors_brut = re.compile(
-        r"\bne (?:note|m[ée]morise|garde|retiens|enregistre|conserve) pas\b"
-        r"|\bn'(?:[ée]cris|enregistre|en garde) pas\b"
+        r"(?<!\bje )(?<!\bil )(?<!\belle )(?<!\bils )(?<!\bon )"
+        r"(?:\bne (?:le |la |les |l')?(?:note|m[ée]morise|garde|retiens|enregistre|conserve|[ée]cris) pas\b"
+        r"|\bn'(?:[ée]cris|enregistre) pas\b)"
+        r"(?=\s*(?:[,.;:!?—–]|$|(?:ça|ca|cela|ceci|tout ça|ce (?:message|passage|qui suit)|cette (?:info(?:rmation)?|confidence|partie|phrase)"
+        r"|dans (?:ta |la )?m[ée]moire|en m[ée]moire)\b))"
+        r"|\bn'en garde (?:pas|aucune) (?:de )?trace\b"
         r"|\bhors (?:m[ée]moire|brut|dossier)\b"
         r"|\boff the record\b",
-        re.I)
+        re.I | re.M)
     re_annonce = re.compile(r"^\s*(?:ça|ca|cela)?\s*[:—–]")
 
     sections_page = [("semantic", "Sémantique"), ("episodic", "Épisodique"),
@@ -91,6 +99,7 @@ the a an of to in on at for and or is are was be it this that with by from as"""
         "log_passage": "\n## [{date}] consolidation | {lot}",
         "log_sources": "- sources : {lots} lot(s) de brut, {notes} note(s) du registre",
         "log_faits": "- {faits} fait(s) retenu(s), {noeuds} nœud(s) créé(s)",
+        "note_ignoree": "le modèle n'en a tiré aucun fait", "note_refusee": "fait refusé au contrôle : {raison}",
         "log_rejets": "- {rejets} fragment(s) rejeté(s) au contrôle de citation",
         "log_retrait": "\n## [{date}] retrait | {heure}\n- {faits} fait(s) retiré(s) à la demande de l'utilisateur (registre oublis/, raison « retrait »)\n",
         "git_retrait": "retrait {date} — {faits} faits retirés à la demande de l'utilisateur",
@@ -174,11 +183,14 @@ the a an of to in on at for and or is are was be it this that with by from as"""
     def consigne_personnes(self, utilisateur: str, slug: str) -> str:
         # Mesuré sur GPT-6 le 22/09 : sans cette règle, « regrouper les visites de garages le matin »
         # devenait un nœud isolé au lieu de rejoindre la fiche de l'utilisateur.
-        return (f"\n\nL'UTILISATEUR s'appelle « {utilisateur} ». Sa SANTÉ, sa FAMILLE, ses "
-                f"CONTRAINTES et HABITUDES PERSONNELLES se rattachent à son nœud "
-                f"« {slug} » (type entite). En revanche ses tarifs, ses clients, "
-                f"ses projets et ses activités ont LEURS PROPRES nœuds (ex. tarifs, autoplus_rocheval), et une "
-                f"consigne sur la façon dont l'assistant doit se comporter est un nœud de type etat_agent.")
+        # 03/12/2026 : « santé, famille, contraintes, habitudes » faisait de cette page un fourre-tout (381 faits chez Nexa).
+        return (f"\n\nL'UTILISATEUR s'appelle « {utilisateur} ». Son nœud « {slug} » (type entite) est son PROFIL, et rien "
+                f"d'autre : identité, famille et proches, lieu de vie, caractère, valeurs, goûts et habitudes durables. Un fait "
+                f"personnel dont le THÈME a déjà un sujet dans la liste (sa santé et ses rendez-vous médicaux, son argent et ses "
+                f"placements, son emploi, une démarche, son travail sur lui-même, sa vie quotidienne et ses rappels…) va dans CE "
+                f"sujet, pas dans son profil. Sans sujet pour ce thème, son profil convient. Ses tarifs, ses clients, ses projets "
+                f"et ses activités ont LEURS PROPRES nœuds (ex. tarifs, autoplus_rocheval), et une consigne sur la façon dont "
+                f"l'assistant doit se comporter est un nœud de type etat_agent.")
 
     def consigne_fiches(self) -> str:
         return _CONSIGNE_FICHES

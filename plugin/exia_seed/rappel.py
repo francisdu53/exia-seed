@@ -407,11 +407,27 @@ class Rappeleur:
         }
 
     def journaliser(self, message: str, r: Dict, maintenant: datetime) -> None:
-        entree = {"ts": maintenant.isoformat(timespec="seconds"), "message": message[:300],
+        entree = {"ts": maintenant.isoformat(timespec="seconds"), "message": pour_journal(self.racine, message, 300),
                   **{k: v for k, v in r.items() if k not in ("bloc", "_choisis")}}
         dossier = self.racine / "rappel"
         dossier.mkdir(parents=True, exist_ok=True)     # défaut trouvé par le test 6a : sans lui, le
         ajouter_ligne_jsonl(dossier / f"{maintenant.date().isoformat()}.jsonl", entree)   # 1er rappel échouait
+
+
+def pour_journal(racine: Path, texte: str, n: int) -> str:
+    """Ce qu'un journal (rappel/, requetes/) peut garder d'un message : rien s'il porte une consigne de mémoire (« ne note
+    pas ça : … »), sinon le texte aux secrets masqués, coupé à `n` caractères. 0.10.8 (audit du 02/12) : ces journaux,
+    suivis par git, gardaient en clair ce que le brut masque ou refuse."""
+    from .consignes import detecter
+    from .secrets import masquer
+    try:
+        from . import langues
+        m = langues.de_la_memoire(racine)
+    except Exception:
+        m = None
+    if detecter(texte or "", m):
+        return "[consigne de mémoire : message non journalisé]"
+    return masquer(texte or "")[0][:n]
 
 
 def souvenirs(m: "Memoire", r: Dict, seuil: float, max_sujets: int, faits_par_sujet: int) -> Dict:

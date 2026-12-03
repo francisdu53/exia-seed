@@ -132,9 +132,11 @@ class Brut:
             with open(fichier_courant, "a", encoding="utf-8") as f:
                 f.write("\n".join(lignes) + "\n")
             # Nom FINAL du lot (sans « _open ») : c'est sous ce nom que la consolidation le lira.
+            # 0.10.8 (audit du 02/12) : la plage comptait les MESSAGES (1 ou 2), pas les lignes du fichier ; un tour de
+            # plusieurs lignes n'était retiré qu'en partie, et sa fin passait pour une parole de l'agent.
             ecrire_json(self._dernier_tour, {
                 "fichier": etat["fichier"].replace("_open.md", ".md"),
-                "lignes": [premiere, premiere + len(lignes) - 1]})
+                "lignes": [premiere, premiere + sum(l.count("\n") + 1 for l in lignes) - 1]})
             etat["tokens"] = etat.get("tokens", 0) + ajout
             etat["session_id"] = session_id
             ecrire_json(self._etat_chemin, etat)

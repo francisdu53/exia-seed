@@ -42,6 +42,7 @@ from . import pages as _pages
 from . import fiches as _fiches
 from . import temps as _temps
 from .ingestion import QUI_AVIS
+from . import registre as _registre
 from .registre import Registre
 from .util import ajouter_ligne_jsonl, estimer_tokens, maintenant
 
@@ -191,7 +192,11 @@ class Consolidateur:
         lots_attente = self.lots_en_attente()
         notes = self.registre.en_attente()
         echange = None                                 # « 1 échange par lot » : les lignes de l'échange de ce passage
-        if self.par_echange:
+        if self.par_echange and notes:
+            # 0.10.8 : les notes en attente passent SEULES, avant les échanges. Collées au premier échange venu, sans
+            # rapport avec elles, le petit modèle les ignorait (35 notes sur 61 perdues en novembre chez Nexa).
+            lots_attente = []
+        elif self.par_echange:
             for f in lots_attente:
                 faites = self._lignes_faites(f)
                 echange = next((set(e) for e in self._echanges_de(f) if not set(e) <= faites), None)
@@ -317,6 +322,7 @@ class Consolidateur:
         acceptes, rejetes, creees, cites, dates_retirees = [], [], [], {}, []
         touchees = set()                               # seules ces pages sont réécrites (test de charge, 24/11)
         renommes = 0                                   # 0.10.6 : noms réservés remplacés par un alias
+        refus_notes: Dict[str, str] = {}               # 0.10.8 : note du registre → raison du refus de son fait
         agents_signes = 0                                  # 0.10.2 : faits de l'agent gardés, signés
         date = now.date().isoformat()
         lot_id = f"{date}_{now.strftime('%H%M%S')}"
@@ -324,6 +330,9 @@ class Consolidateur:
             ok, raison = self._controler(frag, sources)
             if not ok:
                 rejetes.append((frag.get("fait", "")[:120], raison))
+                for s in frag.get("src") or ():
+                    if str(s).startswith("registre:"):
+                        refus_notes[str(s).split(":", 1)[1]] = raison
                 continue
             nom = self._nom_de_noeud(frag)
             if nom != _pages.slug(frag["noeud"]):
@@ -331,6 +340,10 @@ class Consolidateur:
             cible = alias_vers_noeud.get(nom)
             noeud = cible if cible and cible not in NOEUDS_RESERVES else nom
             page = par_noeud.get(noeud)
+            if page is None and self._utilisateur_deforme(noeud, frag, sources) and _pages.slug(self.nom_utilisateur) in par_noeud:
+                noeud, frag = _pages.slug(self.nom_utilisateur), {**frag, "alias": {}}     # 03/12 : « francises » → « francis »
+                page = par_noeud[noeud]
+                renommes += 1
             if page is None:
                 page = _pages.Page.nouvelle(self.dossier_pages, noeud, frag.get("type_noeud", "concept"),
                                             frag.get("alias") or {}, date, self.modele)
@@ -417,8 +430,19 @@ class Consolidateur:
                     ajouter_ligne_jsonl(self._consolide, {"fichier": f, "lot": lot_id, "ts": now.isoformat(timespec="seconds")})
             else:
                 ajouter_ligne_jsonl(self._consolide, {"fichier": f, "lot": lot_id, "ts": now.isoformat(timespec="seconds")})
+        notes_gardees = []
         for e in notes:
-            self.registre.marquer_integre(e["id"], cites.get(e["id"], ""), lot_id)
+            if cites.get(e["id"]):
+                self.registre.marquer_integre(e["id"], cites[e["id"]], lot_id)
+                continue
+            # 0.10.8 : aucune page n'a reçu de fait de cette note → elle reste en attente ; au bout de TENTATIVES_MAX
+            # passages, « non_retenue », raison gardée, signalée au bulletin (jamais plus de perte silencieuse).
+            raison = self.masque.textes["note_refusee"].format(raison=refus_notes[e["id"]]) if e["id"] in refus_notes \
+                else self.masque.textes["note_ignoree"]
+            if self.registre.noter_tentative(e["id"], lot_id, raison) >= _registre.TENTATIVES_MAX:
+                self.registre.marquer_integre(e["id"], "", lot_id, etat="non_retenue", raison=raison)
+            else:
+                notes_gardees.append(e["id"])
         sur_disque = sorted((p for p in par_noeud.values() if p.chemin.exists()), key=lambda p: p.chemin.name)
         self._ecrire_index(sur_disque)                 # les pages déjà en mémoire : pas de relecture du disque
         self._ecrire_log(date, lot_id, lots, notes, acceptes, rejetes, creees)
@@ -468,6 +492,18 @@ class Consolidateur:
                 if s and s not in NOEUDS_RESERVES:
                     return s
         return ""
+
+    def _utilisateur_deforme(self, noeud: str, frag: Dict, sources: Dict[str, Tuple[str, bool]]) -> bool:
+        """Un sujet NOUVEAU qui n'est que le nom de l'utilisateur mal écrit (« francises », « franc », « francie », vus avec
+        Luna le 03/12/2026) : un seul mot, à deux lettres près (une seule si le nom a cinq lettres ou moins), qu'aucune ligne
+        citée ne contient. « Francisco » ou « franc », prononcés, restent des sujets."""
+        from .rappel import _distance
+        u = _pages.slug(self.nom_utilisateur or "")
+        borne = 1 if len(u) <= 5 else 2
+        if not u or noeud == u or not re.fullmatch(r"[a-z]{4,}", noeud) or _distance(noeud, u, borne) > borne:
+            return False
+        cite = " ".join(sources[c][0] for r in frag.get("src") or () for c in self._deplier(str(r)) if c in sources)
+        return noeud not in {_pages.slug(m) for m in re.findall(r"\w+", cite)}      # mot à mot : slug() coupe à 60 caractères
 
     # ── contrôle de citation ───────────────────────────────────────────────
     def _controler(self, frag: Dict, sources: Dict[str, Tuple[str, bool]]) -> Tuple[bool, str]:
