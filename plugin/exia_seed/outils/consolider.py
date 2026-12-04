@@ -77,6 +77,7 @@ def main() -> int:
                       fiches=bool(reg.get("fiches", True)),
                       consigne=reg.get("consolidation_consigne") or "production",
                       observateur_k=int(reg.get("catalogue_observateur_k") or 0),
+                      cible_k=int(reg.get("catalogue_cible_k") or 0),
                       par_echange=bool(reg.get("consolidation_par_echange")),
                       retrait_retroactif=bool(reg.get("retrait_retroactif")), annuaire=annuaire,
                       paroles_agent=reg.get("paroles_agent") or "refuser",

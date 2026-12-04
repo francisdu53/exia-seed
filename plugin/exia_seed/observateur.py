@@ -48,17 +48,12 @@ def selection(racine: Path, blocs: Iterable[str], presents: Iterable[str], impli
         return None
     textes = messages_des_sources(blocs)
     garder = set()
+    # 0.11 (03/12/2026, docs/25) : « texte + FCM » (rappel.classer_sujets) remplace la cascade de `memoire_chercher` ;
+    # à 2 129 pages, 85 % des choix de Terra dans les 10 premiers sujets de chaque message, contre 66 % à la cascade.
+    from .rappel import classer_sujets
     for t in textes:
-        a = R.activer(m, t)
-        loc = {}
-        for n, v in a["entrees"].items():
-            if n in p:
-                loc[n] = max(loc.get(n, 0.0), 1.0 + v)
-        for n, v in a["actives"].items():
-            if n in p:
-                loc[n] = max(loc.get(n, 0.0), v)
-        garder |= set(sorted(loc, key=loc.get, reverse=True)[:k])
-    return {"k": k, "messages": len(textes), "pages": len(p), "selection": sorted(garder),
+        garder |= set(classer_sujets(R, m, t, p)[:k])
+    return {"k": k, "messages": len(textes), "pages": len(p), "selection": sorted(garder), "methode": "texte+fcm",
             "duree_ms": round((time.perf_counter() - t0) * 1000, 1)}
 
 

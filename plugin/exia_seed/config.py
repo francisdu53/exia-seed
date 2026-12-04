@@ -20,6 +20,7 @@ DEFAUTS: Dict[str, Any] = {
     "consolidation_effort": "low", # tâche mécanique : effort au plancher
     "consolidation_modele": "",    # docs/17 §11 : vide = le modèle principal de l'agent ; ex. « gpt-6.1-terra »
     "consolidation_consigne": "production",  # « production », « adaptee » (Terra, docs/17 §11) ou « petit_modele » (Luna, Haiku 5.5, docs/20)
+    "catalogue_cible_k": 0,         # 0.11 (docs/25) : > 0 = le modèle de rangement ne voit que les k meilleurs sujets de chaque message (+ règles, utilisateur)
     "catalogue_observateur_k": 0,   # docs/17 §18 : > 0 = observer la liste ciblée (k pages par message) ; 0 = éteint
     "consolidation_max_tokens_entree": 40000,
     # docs/17 §28-§33 (décision de Francis, 14/11/2026) : un appel au modèle par échange (un message de l'utilisateur et

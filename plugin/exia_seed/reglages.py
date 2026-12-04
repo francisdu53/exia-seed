@@ -136,6 +136,7 @@ SCHEMA: Dict[str, Tuple[str, Callable[[Any], bool]]] = {
     "consolidation_modele": (CONSOLIDATION, _texte(vide=True, maxi=200)),
     "consolidation_consigne": (CONSOLIDATION, _parmi(*CONSIGNES)),
     "catalogue_observateur_k": (CONSOLIDATION, _entier(0, 1000)),
+    "catalogue_cible_k": (CONSOLIDATION, _entier(0, 1000)),
     "consolidation_max_tokens_entree": (CONSOLIDATION, _entier(1000, 10_000_000)),
     "fiches": (CONSOLIDATION, _booleen),
     # réglages ajoutés après 122e8eb (0.9.5, 0.9.6 — intégration chez Nexa, 15/11/2026)

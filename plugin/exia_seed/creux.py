@@ -93,3 +93,26 @@ class MoteurCreux:
                 break
         return Resultat(activations={nom: float(A[i]) for i, nom in enumerate(self.noms)}, iterations=iterations,
                         convergence_delta=delta, latency_us=(time.perf_counter_ns() - t0) / 1000.0)
+
+    def propager_origine(self, inputs: Dict[str, float], max_iter: int = 60) -> np.ndarray:
+        """0.11 (03/12/2026) — la FCM selon sa règle d'ORIGINE : A ← sigmoïde(W·A + I), jusqu'à l'équilibre.
+
+        `propagate` (ci-dessus, inchangé) fige les nœuds d'entrée à leur valeur et s'arrête après 3 itérations : une entrée
+        faible ÉTEINT un nœud sous son repos, et l'effet d'un sujet sur ses voisins n'a pas le temps d'arriver (audit du
+        02/12). Ici l'indice I s'AJOUTE à ce que le nœud reçoit de ses voisins, et le calcul va jusqu'à la stabilité
+        (11 itérations en médiane, 1,1 ms à 2 719 nœuds). Mesuré le 03/12 (docs/25) : combinée au texte, cette propagation
+        garde la bonne page dans les 3 premières quand la mémoire grossit (73 % à 2 239 pages, contre 58 % au texte seul).
+        Rend le vecteur des activations, dans l'ordre de `self.noms`."""
+        n = len(self.noms)
+        I = np.zeros(n, dtype=np.float64)
+        for k, v in inputs.items():
+            i = self.index.get(k)
+            if i is not None:
+                I[i] = float(np.clip(v, 0.0, 1.0))
+        A = I.copy()
+        for _ in range(max_iter if n else 0):
+            B = 1.0 / (1.0 + np.exp(-LAMBDA * (self._w_a(A) + I - SEUIL)))
+            if float(np.max(np.abs(B - A))) < CONVERGENCE:
+                return B
+            A = B
+        return A

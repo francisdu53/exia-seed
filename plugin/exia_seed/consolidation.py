@@ -108,7 +108,7 @@ def _racine(mot: str) -> str:
 class Consolidateur:
     def __init__(self, racine: Path, tz, appel_llm: AppelLLM, *, modele: str = "",
                  max_tokens_entree: int = 40000, nom_agent: str = "assistant", nom_utilisateur: str = "",
-                 interlocuteurs=(), fiches: bool = True, consigne: str = "production", observateur_k: int = 0,
+                 interlocuteurs=(), fiches: bool = True, consigne: str = "production", observateur_k: int = 0, cible_k: int = 0,
                  par_echange: bool = False, retrait_retroactif: bool = False, annuaire: Optional[Dict[str, str]] = None,
                  paroles_agent: str = "refuser", garde_disque: float = 90.0):
         self.racine = racine
@@ -121,6 +121,7 @@ class Consolidateur:
         self.fiches = fiches
         self.consigne = consigne                       # « production » ou « adaptee » (docs/17 §11 ; avec un agent seulement)
         self.observateur_k = int(observateur_k or 0)   # docs/17 §18 : 0 = observateur éteint
+        self.cible_k = int(cible_k or 0)               # 0.11 (docs/25) : > 0 = le modèle ne voit que la liste ciblée
         self.tz = tz
         self.appel_llm = appel_llm
         self.modele = modele or "inconnu"
@@ -263,18 +264,27 @@ class Consolidateur:
 
         existantes = _pages.lister(self.dossier_pages)
         obs = None
-        if self.observateur_k:                         # docs/17 §18 : la liste ciblée OBSERVÉE ; rien ne change pour le modèle
+        if self.observateur_k or self.cible_k:          # docs/17 §18 : la liste ciblée, observée ou (0.11) montrée
             try:
                 from . import observateur as _obs
                 obs = _obs.selection(self.racine, blocs, [p.entete.get("node") for p in existantes],
-                                     implicites=(self.nom_utilisateur, self.nom_agent), k=self.observateur_k)
+                                     implicites=(self.nom_utilisateur, self.nom_agent), k=self.cible_k or self.observateur_k)
             except Exception as e:
                 obs = {"erreur": f"{type(e).__name__}: {e}"[:200]}
         visibles = [p for p in existantes if p.entete.get("node") not in NOEUDS_RESERVES]   # 0.10.6
+        montrees = visibles
+        if self.cible_k and obs and obs.get("selection") is not None:
+            # 0.11 (docs/25) : le modèle ne voit que les sujets trouvés pour CES messages (texte + FCM), plus les pages de
+            # règles (elles se trouvent par situation, pas par les mots : 4 des 8 ratés de l'observateur) et les pages de
+            # l'utilisateur et de l'agent. Le rattachement des noms reste fait sur TOUTES les pages (`alias_vers_noeud`) :
+            # un sujet que le modèle nomme sans l'avoir vu rejoint quand même sa page. Une panne : la liste entière.
+            sel = set(obs["selection"]) | {_pages.slug(self.nom_utilisateur or ""), _pages.slug(self.nom_agent or "")}
+            montrees = [p for p in visibles if p.entete.get("node") in sel or p.entete.get("node_type") == "etat_agent"]
+            obs["montrees"] = len(montrees)
         catalogue = "\n".join(
             f"- {p.entete.get('node')} ({p.entete.get('node_type')}) : "
             + ", ".join(a for l in (p.entete.get("aliases") or {}).values() for a in (l or []))
-            for p in visibles) or self.masque.textes["aucun"]
+            for p in montrees) or self.masque.textes["aucun"]
         locuteur = self.nom_utilisateur or (self.interlocuteurs[0].lower() if self.interlocuteurs else "")
         if self.consigne == "petit_modele" and self.nom_agent:             # docs/20 : Luna, Haiku 5.5
             systeme = self.masque.consigne_consolidation_petit_modele(locuteur)

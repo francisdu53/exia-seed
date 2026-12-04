@@ -24,6 +24,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+import numpy as np
+
 from . import graphe as _graphe
 from .moteur.score_utils import cab_pull
 from .util import ajouter_ligne_jsonl, estimer_tokens
@@ -412,6 +414,40 @@ class Rappeleur:
         dossier = self.racine / "rappel"
         dossier.mkdir(parents=True, exist_ok=True)     # défaut trouvé par le test 6a : sans lui, le
         ajouter_ligne_jsonl(dossier / f"{maintenant.date().isoformat()}.jsonl", entree)   # 1er rappel échouait
+
+
+def classer_sujets(R: "Rappeleur", m: "Memoire", texte: str, presents) -> List[str]:
+    """0.11 (03/12/2026, docs/25) — les sujets d'un message, du plus probable au moins probable, SANS réglage :
+    la fusion des rangs (RRF, k = 60) de deux classements indépendants —
+      · le TEXTE : le meilleur score BM25 des faits de chaque page ;
+      · la FCM selon sa règle d'origine (`MoteurCreux.propager_origine`), au-dessus de son repos.
+    Ni l'un ni l'autre ne tient seul quand la mémoire grossit ; leur fusion, si (banc du 03/12 : de 150 à 2 239 pages, la
+    bonne page reste dans les 3 premières 73 à 88 % du temps ; la mémoire de Nexa noyée dans 595 pages : 63 % contre 65 %
+    seule). Égalités départagées par le nom : un classement doit se rejouer à l'identique."""
+    presents = set(presents)
+    a = R.activer(m, texte)
+    mo = m.moteur
+    if getattr(m, "_repos_origine", None) is None:
+        m._repos_origine = mo.propager_origine({}) if mo.n_concepts else np.zeros(0)
+    fcm = {}
+    if mo.n_concepts:
+        A = mo.propager_origine(a["entrees"]) - m._repos_origine
+        fcm = {n: float(A[mo.index[n]]) for n in presents if n in mo.index and A[mo.index[n]] > 0.01}
+    bm: Dict[str, float] = {}
+    mots = [w for w in a["pleins"] if len(w) >= 3]
+    if mots:
+        try:
+            for i, sc in m.fts.execute("select rowid, bm25(f, 1.0, ?) from f where f match ? order by 2 limit 400",
+                                       (POIDS_CHAMP_BM25, " OR ".join(f'"{w}"' for w in mots))):
+                n = m.faits[i]["noeud"]
+                if n in presents:
+                    bm[n] = max(bm.get(n, 0.0), -sc)
+        except Exception:
+            bm = {}
+    rb = {n: r for r, n in enumerate(sorted(bm, key=lambda n: (-bm[n], n)))}
+    rf = {n: r for r, n in enumerate(sorted(fcm, key=lambda n: (-fcm[n], n)))}
+    score = {n: (1.0 / (60 + rb[n]) if n in rb else 0.0) + (1.0 / (60 + rf[n]) if n in rf else 0.0) for n in set(rb) | set(rf)}
+    return sorted(score, key=lambda n: (-score[n], n))
 
 
 def pour_journal(racine: Path, texte: str, n: int) -> str:
